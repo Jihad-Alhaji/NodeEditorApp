@@ -1,6 +1,8 @@
 #include "GraphNode.h"
 #include "GraphView.h"
 #include <ArcLog/LogSystem.h>
+#include <set>
+
 namespace NodeEditor
 {
     GraphNode::GraphNode(const std::string& title)
@@ -145,6 +147,93 @@ namespace NodeEditor
     {
         ArcWarning("node dublications still in development")
     }
+
+    nlohmann::json GraphNode::SaveProperties() const
+    {
+        return nlohmann::json::object();
+    }
+
+
+    bool GraphNode::LoadProperties(const nlohmann::json& value, std::string& diagnostic)
+    {
+        if (!value.is_object() || !value.empty())
+        {
+            diagnostic = "unsupported node properties";
+            return false;
+        }
+        return true;
+    }
+
+    nlohmann::json GraphNode::SavePins() const
+    {
+		nlohmann::json inPins = nlohmann::json::object();
+        for (const auto& p : Inputs)
+        {
+			inPins[p->PinKey] = p->SaveProperties();
+        }
+		nlohmann::json outPins = nlohmann::json::object();
+		for (const auto& p : Outputs)
+		{
+			outPins[p->PinKey] = p->SaveProperties();
+		}
+
+        return nlohmann::json({
+            {"inputs", inPins},
+            {"outputs", outPins}
+        });
+    }
+
+    bool GraphNode::LoadPins(const nlohmann::json& value, std::string& diagnostic)
+    {
+        auto fail = [&diagnostic](const std::string& message)
+        {
+            diagnostic = message;
+            return false;
+        };
+
+        if (!value.is_object())
+            return fail("pins: expected object");
+
+        for (const char* direction : { "inputs", "outputs" })
+        {
+            if (!value.contains(direction) || !value[direction].is_object())
+                return fail(std::string("pins.") + direction + ": expected object");
+        }
+
+        auto loadDirection = [&value, &diagnostic](  const std::vector<std::shared_ptr<GraphPin>>& pins,  const char* direction)
+        {
+			bool result = true;
+            for (const auto& pin : pins)
+            {
+                std::string pinDiagnostic;
+                if (!value[direction].contains(pin->PinKey))
+                {
+                    diagnostic = std::string("pins.") + direction + "." +
+                        pin->PinKey + ": pin not found in archive";
+                    result = false;
+                    continue;
+                }
+                if (!pin->LoadProperties(value[direction].at(pin->PinKey), pinDiagnostic))
+                {
+                    diagnostic = std::string("pins.") + direction + "." +
+                        pin->PinKey + ": " + pinDiagnostic;
+                    result = false;
+                }
+            }
+
+            return result;
+        };
+
+        if (!loadDirection(Inputs, "inputs") || !loadDirection(Outputs, "outputs"))
+        {
+			ArcWarning("Failed to load pin properties for node " + Title + ": " + diagnostic);
+            return false;
+        }
+
+        diagnostic.clear();
+        return true;
+    }
+
 
     bool GraphNode::OnMouseClick(WidgetEvent& e)
     {

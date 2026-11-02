@@ -15,8 +15,11 @@ public:
     size_t NodeId = -1;
     uint64_t DocumentId = 0;
     std::string TypeKey;
-    virtual nlohmann::json SaveProperties() const { return nlohmann::json::object(); }
-    virtual bool LoadProperties(const nlohmann::json& value, std::string& diagnostic) { if (!value.is_object() || !value.empty()) { diagnostic = "unsupported node properties"; return false; } return true; }
+
+    virtual nlohmann::json SaveProperties() const;
+    virtual bool LoadProperties(const nlohmann::json& value, std::string& diagnostic);
+    virtual nlohmann::json SavePins() const;
+    virtual bool LoadPins(const nlohmann::json& value, std::string& diagnostic);
 
     std::vector<std::shared_ptr<GraphPin>> Inputs;
     std::vector<std::shared_ptr<GraphPin>> Outputs;
@@ -49,6 +52,7 @@ public:
 protected:
     std::shared_ptr<UI_VerticalBox> VB_InPins;
     std::shared_ptr<UI_VerticalBox> VB_OutPins;
+
 };
 
 }

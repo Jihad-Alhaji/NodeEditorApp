@@ -4,6 +4,8 @@
 #include <memory>
 #include <unordered_map>
 #include <cstdint>
+#include <nlohmann.hpp>
+
 namespace NodeEditor
 {
 class GraphView; class GraphNode;
@@ -36,6 +38,10 @@ public:
 
     inline bool IsConnected()const { return !Connections.empty(); }
     void DisconnectAll();
+
+    virtual nlohmann::json SaveProperties() const { return nlohmann::json::object(); }
+    virtual bool LoadProperties(const nlohmann::json& value, std::string& diagnostic) { if (!value.is_object() || !value.empty()) { diagnostic = "unsupported pin properties"; return false; } return true; }
+
 
     //effectively its index in the parent node
     uint8_t PinId = -1;
