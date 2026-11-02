@@ -30,6 +30,7 @@ public:
 	void RegisterGraph(const std::string& Key, std::shared_ptr <GraphViewFactory>&& factory);
 	std::vector<std::string> GetRegisteredGraphs();
 	GraphViewFactory* GetGraphFactory(const std::string& Key);
+	bool HasGraphFactory(const std::string& Key) { return GetGraphFactory(Key) != nullptr; }
 	std::vector<std::string> GetRegisteredNodeTypes(const std::string& GraphKey) const;
 	std::string GetNodeTypeKey(const std::string& GraphKey, const NodeEditor::GraphNode* node) const;
 	std::shared_ptr<NodeEditor::GraphView> SpawnGraph(const std::string& Key);
@@ -39,6 +40,8 @@ public:
 	void RegisterNode(const std::string& GraphKey, const std::string& Key, std::shared_ptr < GraphNodeFactory>&& factory);
 	std::vector<std::string> GetRegisteredNodes(const std::string& GraphKey);
 	GraphNodeFactory* GetNodeFactory(const std::string& GraphKey, const std::string& Key);
+	inline bool HasNodeFactory(const std::string& GraphKey, const std::string& Key) { GetNodeFactory(GraphKey, Key) != nullptr; }
+	
 	std::shared_ptr<NodeEditor::GraphNode> SpawnNode(const std::string& GraphKey,const std::string& Key);
 	std::shared_ptr<NodeEditor::GraphNode> SpawnNode(const GraphNodeFactory& factory);
 	void UnregisterNode(const std::string& GraphKey,const std::string& Key);
@@ -46,6 +49,8 @@ public:
 	std::vector<std::string> GetRegisteredPins();
 	void RegisterPin(const std::string& Key, std::shared_ptr < GraphPinFactory>&& factory);
 	GraphPinFactory* GetPinFactory(const std::string& Key);
+	inline bool HasPinFactory(const std::string& Key) { GetPinFactory(Key) != nullptr; }
+
 	std::shared_ptr<NodeEditor::GraphPin> SpawnPin(const std::string& Key);
 	std::shared_ptr<NodeEditor::GraphPin> SpawnPin(const GraphPinFactory& factory);
 	void UnregisterPin(const std::string& Key);
