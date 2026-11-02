@@ -43,194 +43,315 @@ namespace NodeEditor
         return doc;
     }
 
-    bool GraphView::LoadDocument(const DocumentArchive& doc,const std::string& graphType,std::string& diagnostic)
+    bool GraphView::LoadDocument(  const DocumentArchive& doc,    const std::string& graphType,   std::string& diagnostic)
     {
-      const auto &typeKey =  DocumentGraphType.empty() ? graphType : DocumentGraphType;
-      auto fail = [&](const std::string &s) {
-        diagnostic = s;
-        return false;
-      };
+        using Json = nlohmann::json;
 
-      try {
-        if (!doc.is_object())
-          return fail("$: expected object");
-		// check required fields
-        for (const char *k : {"schema_version", "graph_type", "next_node_id", "nodes", "connections"})
-          if (!doc.contains(k))
-            return fail(std::string("$.") + k + ": required field missing");
-
-        if (!doc["schema_version"].is_number_integer() || doc["schema_version"].get<int>() != 1)
-          return fail("$.schema_version: unsupported version (expected 1)");
-
-        if (!doc["graph_type"].is_string() || doc["graph_type"] != typeKey)
-          return fail("$.graph_type: does not match active graph");
-
-        auto &registry = NodeEditorRegistery::GetChecked();
-        if (!registry.GetGraphFactory(typeKey))
-          return fail("$.graph_type: unregistered graph type");
-
-        auto parse = [](const nlohmann::json &j, uint64_t &n) {
-          if (!j.is_string())
+        const auto& typeKey = DocumentGraphType.empty() ? graphType : DocumentGraphType;
+        auto fail = [&diagnostic](const std::string& message)
+        {
+            diagnostic = message;
             return false;
-          auto s = j.get<std::string>();
-          if (s.empty() || s[0] == '0' ||
-              !std::all_of(s.begin(), s.end(), [](char c) { return c >= '0' && c <= '9'; }))
-            return false;
-          auto r = std::from_chars(s.data(), s.data() + s.size(), n);
-          return r.ec == std::errc{} && r.ptr == s.data() + s.size() && n > 0;
         };
-        uint64_t next = 0;
-        if (!parse(doc["next_node_id"], next))
-          return fail(
-              "$.next_node_id: expected canonical positive decimal string");
-        if (!doc["nodes"].is_array() || !doc["connections"].is_array())
-          return fail("$.nodes and $.connections must be arrays");
-        std::unordered_map<uint64_t, std::shared_ptr<GraphNode>> byId;
-        std::vector<std::shared_ptr<GraphNode>> staged;
-        uint64_t maxId = 0;
-        auto types = registry.GetRegisteredNodeTypes(typeKey);
-        for (size_t i = 0; i < doc["nodes"].size(); ++i) {
-          const auto &j = doc["nodes"][i];
-          auto p = "$.nodes[" + std::to_string(i) + "]";
-          if (!j.is_object())
-            return fail(p + ": expected object");
-          for (const char *k : {"id", "type", "position", "properties"})
-            if (!j.contains(k))
-              return fail(p + "." + k + ": required field missing");
-          uint64_t id = 0;
-          if (!parse(j["id"], id))
-            return fail(p + ".id: invalid positive decimal string");
-          if (byId.count(id))
-            return fail(p + ".id: duplicate ID");
-          if (!j["type"].is_string())
-            return fail(p + ".type: expected string");
-          auto type = j["type"].get<std::string>();
-          if (std::find(types.begin(), types.end(), type) == types.end())
-            return fail(p + ".type: unregistered node type '" + type + "'");
-          auto n = registry.SpawnNode(typeKey, type);
-          if (!n)
-            return fail(p + ".type: factory failed");
-          if (!j["position"].is_object() || !j["position"].contains("x") ||
-              !j["position"].contains("y") || !j["position"]["x"].is_number() ||
-              !j["position"]["y"].is_number())
-            return fail(p + ".position: expected numeric x and y");
-          float x = j["position"]["x"].get<float>(),
-                y = j["position"]["y"].get<float>();
-          if (!std::isfinite(x) || !std::isfinite(y))
-            return fail(p + ".position: coordinates must be finite");
-          std::string error;
-          if (!n->LoadProperties(j["properties"], error))
-            return fail(p + ".properties: " + error);
-          n->DocumentId = id;
-          n->TypeKey = type;
-          n->GraphPos = {x, y};
-          std::set<std::string> keys;
-          for (auto *pins : {&n->Inputs, &n->Outputs})
-            for (auto &pin : *pins)
-              if (!pin || pin->PinKey.empty() ||
-                  !keys.insert(pin->PinKey).second)
-                return fail(p + ": factory PinKeys must be present and unique");
-          byId[id] = n;
-          staged.push_back(n);
-          maxId = std::max(maxId, id);
-        }
-        if (next <= maxId)
-          return fail("$.next_node_id: must exceed all node IDs");
-        struct StagedLink {
-          uint64_t fromId, toId;
-          std::string fromKey, toKey;
+
+        auto requireFields = [](const Json& value, const std::string& path,
+            std::initializer_list<const char*> fields,
+            std::string& error)
+        {
+            for (const char* field : fields)
+            {
+                if (!value.contains(field))
+                {
+                    error = path + "." + field + ": required field missing";
+                    return false;
+                }
+            }
+            return true;
         };
-        std::vector<StagedLink> linkSpecs;
-        std::set<std::tuple<uint64_t, std::string, uint64_t, std::string>>
-            unique;
-        std::unordered_map<GraphPin *, size_t> counts;
-        for (size_t i = 0; i < doc["connections"].size(); ++i) {
-          const auto &j = doc["connections"][i];
-          auto p = "$.connections[" + std::to_string(i) + "]";
-          if (!j.is_object() || !j.contains("from") || !j.contains("to"))
-            return fail(p + ": requires from and to");
-          auto getEnd = [&](const nlohmann::json &e, const char *side,
-                            const char *dir, uint64_t &id,
-                            std::shared_ptr<GraphNode> &owner,
-                            std::shared_ptr<GraphPin> &pin) -> std::string {
-            if (!e.is_object() || !e.contains("node_id") ||
-                !e.contains("pin_key"))
-              return std::string(".") + side +
-                     ": malformed endpoint (requires node_id and pin_key)";
-            if (!parse(e["node_id"], id))
-              return std::string(".") + side + ".node_id: invalid ID";
-            auto it = byId.find(id);
-            if (it == byId.end())
-              return std::string(".") + side + ".node_id: missing node";
-            if (!e["pin_key"].is_string())
-              return std::string(".") + side + ".pin_key: expected string";
-            if (e.contains("direction") &&
-                (!e["direction"].is_string() || e["direction"] != dir))
-              return std::string(".") + side +
-                     ".direction: expected legacy string '" + dir + "'";
-            owner = it->second;
-            auto &ps =
-                std::string(dir) == "input" ? owner->Inputs : owner->Outputs;
-            auto f = std::find_if(ps.begin(), ps.end(), [&](const auto &q) {
-              return q && q->PinKey == e["pin_key"].get<std::string>();
-            });
-            if (f == ps.end())
-              return std::string(".") + side +
-                     ".pin_key: unknown pin for endpoint slot '" + dir + "'";
-            pin = *f;
-            return {};
-          };
-          uint64_t aid = 0, bid = 0;
-          std::shared_ptr<GraphNode> a, b;
-          std::shared_ptr<GraphPin> f, t;
-          auto e = getEnd(j["from"], "from", "output", aid, a, f);
-          if (!e.empty())
-            return fail(p + e);
-          e = getEnd(j["to"], "to", "input", bid, b, t);
-          if (!e.empty())
-            return fail(p + e);
-          if (a == b)
-            return fail(p + ": self link");
-          if (!f->AllowConnectionWith(t) || !t->AllowConnectionWith(f))
-            return fail(p + ": pin compatibility rejected link");
-          auto key = std::make_tuple(aid, f->PinKey, bid, t->PinKey);
-          if (!unique.insert(key).second)
-            return fail(p + ": duplicate link");
-          if ((!f->AllowMultipleConnections() && counts[f.get()]++) ||
-              (!t->AllowMultipleConnections() && counts[t.get()]++))
-            return fail(p + ": pin cardinality rejected link");
-          linkSpecs.push_back({aid, bid, f->PinKey, t->PinKey});
-        }
-        ReplaceContents(std::move(staged), {}, next);
-        for (const auto &spec : linkSpecs) {
-          auto findPin = [&](uint64_t id, const std::string &key, bool output) {
-            auto node =
-                std::find_if(Nodes.begin(), Nodes.end(), [&](const auto &e) {
-                  return e.second->DocumentId == id;
+
+        auto parseId = [](const Json& value, uint64_t& id)
+        {
+            if (!value.is_string())
+                return false;
+
+            const auto text = value.get<std::string>();
+            if (text.empty() || text.front() == '0' ||
+                !std::all_of(text.begin(), text.end(),
+                    [](char c) { return c >= '0' && c <= '9'; }))
+            {
+                return false;
+            }
+
+            const auto result =
+                std::from_chars(text.data(), text.data() + text.size(), id);
+            return result.ec == std::errc{} &&
+                result.ptr == text.data() + text.size() &&
+                id > 0;
+        };
+
+        try
+        {
+            if (!doc.is_object())
+                return fail("$: expected object");
+
+            std::string error;
+            if (!requireFields(doc, "$", { "schema_version", "graph_type", "next_node_id","nodes", "connections" }, error))
+            {
+                return fail(error);
+            }
+
+            if (!doc["schema_version"].is_number_integer() ||
+                doc["schema_version"].get<int>() != 1)
+            {
+                return fail("$.schema_version: unsupported version (expected 1)");
+            }
+
+            if (!doc["graph_type"].is_string() ||
+                doc["graph_type"].get<std::string>() != typeKey)
+            {
+                return fail("$.graph_type: does not match active graph");
+            }
+
+            auto& registry = NodeEditorRegistery::GetChecked();
+            if (!registry.HasGraphFactory(typeKey))
+                return fail("$.graph_type: unregistered graph type");
+
+            uint64_t nextId = 0;
+            if (!parseId(doc["next_node_id"], nextId))
+                return fail("$.next_node_id: expected canonical positive decimal string");
+
+            if (!doc["nodes"].is_array() || !doc["connections"].is_array())
+                return fail("$.nodes and $.connections must be arrays");
+
+            std::unordered_map<uint64_t, std::shared_ptr<GraphNode>> nodesById;
+            std::vector<std::shared_ptr<GraphNode>> stagedNodes;
+            uint64_t maxId = 0;
+
+            for (size_t i = 0; i < doc["nodes"].size(); ++i)
+            {
+                const auto& nodeJson = doc["nodes"][i];
+                const auto path = "$.nodes[" + std::to_string(i) + "]";
+
+                if (!nodeJson.is_object())
+                    return fail(path + ": expected object");
+
+                if (!requireFields(nodeJson, path,
+                    { "id", "type", "position", "properties", "pins" },
+                    error))
+                {
+                    return fail(error);
+                }
+
+                uint64_t id = 0;
+                if (!parseId(nodeJson["id"], id))
+                    return fail(path + ".id: invalid positive decimal string");
+
+                if (nodesById.count(id))
+                    return fail(path + ".id: duplicate ID");
+
+                if (!nodeJson["type"].is_string())
+                    return fail(path + ".type: expected string");
+
+                const auto nodeType = nodeJson["type"].get<std::string>();
+                if (!registry.HasNodeFactory(typeKey, nodeType))
+                    return fail(path + ".type: unregistered node type '" + nodeType + "'");
+
+                auto node = registry.SpawnNode(typeKey, nodeType);
+                if (!node)
+                    return fail(path + ".type: factory failed");
+
+                const auto& position = nodeJson["position"];
+                if (!position.is_object() || !position.contains("x") ||
+                    !position.contains("y") || !position["x"].is_number() ||
+                    !position["y"].is_number())
+                {
+                    return fail(path + ".position: expected numeric x and y");
+                }
+
+                const float x = position["x"].get<float>();
+                const float y = position["y"].get<float>();
+                if (!std::isfinite(x) || !std::isfinite(y))
+                    return fail(path + ".position: coordinates must be finite");
+
+                if (!node->LoadProperties(nodeJson["properties"], error))
+                    return fail(path + ".properties: " + error);
+
+                node->DocumentId = id;
+                node->TypeKey = nodeType;
+                node->GraphPos = { x, y };
+
+                if (!node->LoadPins(nodeJson["pins"], error))
+                    return fail(path + ".pins: " + error);
+
+                nodesById.emplace(id, node);
+                stagedNodes.push_back(std::move(node));
+                maxId = std::max(maxId, id);
+            }
+
+            if (nextId <= maxId)
+                return fail("$.next_node_id: must exceed all node IDs");
+
+            struct StagedLink
+            {
+                uint64_t fromId;
+                uint64_t toId;
+                std::string fromKey;
+                std::string toKey;
+            };
+
+            std::vector<StagedLink> stagedLinks;
+            std::set<std::tuple<uint64_t, std::string, uint64_t, std::string>> uniqueLinks;
+            std::unordered_map<GraphPin*, size_t> connectionCounts;
+
+            auto resolveEndpoint =
+                [&](const Json& endpoint, const std::string& path, const char* direction,
+                    uint64_t& nodeId, std::shared_ptr<GraphNode>& owner,
+                    std::shared_ptr<GraphPin>& resolvedPin) -> std::string
+            {
+                if (!endpoint.is_object() ||
+                    !endpoint.contains("node_id") ||
+                    !endpoint.contains("pin_key"))
+                {
+                    return path + ": malformed endpoint (requires node_id and pin_key)";
+                }
+
+                if (!parseId(endpoint["node_id"], nodeId))
+                    return path + ".node_id: invalid ID";
+
+                const auto node = nodesById.find(nodeId);
+                if (node == nodesById.end())
+                    return path + ".node_id: missing node";
+
+                if (!endpoint["pin_key"].is_string())
+                    return path + ".pin_key: expected string";
+
+                if (endpoint.contains("direction") &&
+                    (!endpoint["direction"].is_string() ||
+                        endpoint["direction"].get<std::string>() != direction))
+                {
+                    return path + ".direction: unexpected direction";
+                }
+
+                owner = node->second;
+                auto& pins = std::string(direction) == "input"
+                    ? owner->Inputs
+                    : owner->Outputs;
+
+                const auto key = endpoint["pin_key"].get<std::string>();
+                const auto pin = std::find_if(pins.begin(), pins.end(),
+                    [&](const auto& candidate)
+                {
+                    return candidate && candidate->PinKey == key;
                 });
-            if (node == Nodes.end())
-              return std::shared_ptr<GraphPin>{};
-            auto &pins = output ? node->second->Outputs : node->second->Inputs;
-            auto pin =
-                std::find_if(pins.begin(), pins.end(), [&](const auto &p) {
-                  return p && p->PinKey == key;
+
+                if (pin == pins.end())
+                    return path + ".pin_key: unknown pin for endpoint slot '" +
+                    direction + "'";
+
+                resolvedPin = *pin;
+                return {};
+            };
+
+            for (size_t i = 0; i < doc["connections"].size(); ++i)
+            {
+                const auto& connectionJson = doc["connections"][i];
+                const auto path = "$.connections[" + std::to_string(i) + "]";
+
+                if (!connectionJson.is_object() ||
+                    !connectionJson.contains("from") ||
+                    !connectionJson.contains("to"))
+                {
+                    return fail(path + ": requires from and to");
+                }
+
+                uint64_t fromId = 0;
+                uint64_t toId = 0;
+                std::shared_ptr<GraphNode> fromNode;
+                std::shared_ptr<GraphNode> toNode;
+                std::shared_ptr<GraphPin> fromPin;
+                std::shared_ptr<GraphPin> toPin;
+
+                auto endpointError = resolveEndpoint(
+                    connectionJson["from"], path + ".from", "output",
+                    fromId, fromNode, fromPin);
+                if (!endpointError.empty())
+                    return fail(endpointError);
+
+                endpointError = resolveEndpoint(
+                    connectionJson["to"], path + ".to", "input",
+                    toId, toNode, toPin);
+                if (!endpointError.empty())
+                    return fail(endpointError);
+
+                if (fromNode == toNode)
+                    return fail(path + ": self link");
+
+                if (!fromPin->AllowConnectionWith(toPin) ||
+                    !toPin->AllowConnectionWith(fromPin))
+                {
+                    return fail(path + ": pin compatibility rejected link");
+                }
+
+                const auto linkKey =
+                    std::make_tuple(fromId, fromPin->PinKey, toId, toPin->PinKey);
+                if (!uniqueLinks.insert(linkKey).second)
+                    return fail(path + ": duplicate link");
+
+                if (!fromPin->AllowMultipleConnections() &&
+                    ++connectionCounts[fromPin.get()] > 1)
+                {
+                    return fail(path + ": pin cardinality rejected link");
+                }
+
+                if (!toPin->AllowMultipleConnections() &&
+                    ++connectionCounts[toPin.get()] > 1)
+                {
+                    return fail(path + ": pin cardinality rejected link");
+                }
+
+                stagedLinks.push_back(
+                    { fromId, toId, fromPin->PinKey, toPin->PinKey });
+            }
+
+            ReplaceContents(std::move(stagedNodes), {}, nextId);
+
+            auto findPin = [&](uint64_t id, const std::string& key, bool output)
+            {
+                const auto node = nodesById.find(id);
+                if (node == nodesById.end())
+                    return std::shared_ptr<GraphPin>{};
+
+                const auto& pins = output ? node->second->Outputs : node->second->Inputs;
+                const auto pin = std::find_if(pins.begin(), pins.end(),
+                    [&](const auto& candidate)
+                {
+                    return candidate && candidate->PinKey == key;
                 });
-            return pin == pins.end() ? std::shared_ptr<GraphPin>{} : *pin;
-          };
-          auto from = findPin(spec.fromId, spec.fromKey, true),
-               to = findPin(spec.toId, spec.toKey, false);
-          auto connection = std::make_shared<GraphConnection>(from, to);
-          if (Connections.count(connection->ConnectionId))
-            return fail("$.connections: generated connection ID collision");
-          connection->Connect();
-          Connections[connection->ConnectionId] = connection;
+
+                return pin == pins.end() ? std::shared_ptr<GraphPin>{} : *pin;
+            };
+
+            for (const auto& link : stagedLinks)
+            {
+                auto from = findPin(link.fromId, link.fromKey, true);
+                auto to = findPin(link.toId, link.toKey, false);
+
+                auto connection = std::make_shared<GraphConnection>(from, to);
+                if (Connections.count(connection->ConnectionId))
+                    return fail("$.connections: generated connection ID collision");
+
+                connection->Connect();
+                Connections[connection->ConnectionId] = std::move(connection);
+            }
+
+            DocumentGraphType = typeKey;
+            diagnostic.clear();
+            return true;
         }
-        DocumentGraphType = typeKey;
-        diagnostic.clear();
-        return true;
-      } catch (const std::exception &e) {
-        return fail(std::string("$: invalid document: ") + e.what());
-      }
+        catch (const std::exception& e)
+        {
+            return fail(std::string("$: invalid document: ") + e.what());
+        }
     }
 
     GraphView::GraphView() :Widget("GraphView")

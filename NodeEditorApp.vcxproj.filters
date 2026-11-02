@@ -46,10 +46,18 @@
     <ClCompile Include="Private\NodeEditorRegistery.cpp">
       <Filter>Private</Filter>
     </ClCompile>
-    <ClCompile Include="Private\BlueprintNode.cpp"><Filter>Private</Filter></ClCompile>
-    <ClCompile Include="Private\BlueprintNodes.cpp"><Filter>Private</Filter></ClCompile>
-    <ClCompile Include="Private\BlueprintPins.cpp"><Filter>Private</Filter></ClCompile>
-    <ClCompile Include="Private\GraphPin.cpp"><Filter>Private</Filter></ClCompile>
+    <ClCompile Include="Private\BlueprintNode.cpp">
+      <Filter>Private</Filter>
+    </ClCompile>
+    <ClCompile Include="Private\BlueprintNodes.cpp">
+      <Filter>Private</Filter>
+    </ClCompile>
+    <ClCompile Include="Private\BlueprintPins.cpp">
+      <Filter>Private</Filter>
+    </ClCompile>
+    <ClCompile Include="Private\GraphPin.cpp">
+      <Filter>Private</Filter>
+    </ClCompile>
     <ClCompile Include="Private\BlueprintGraph.cpp">
       <Filter>Private</Filter>
     </ClCompile>
@@ -60,6 +68,15 @@
     </None>
     <None Include="Resources\Scripts\main.lua">
       <Filter>Scripts</Filter>
+    </None>
+    <None Include="README.md">
+      <Filter>Resources</Filter>
+    </None>
+    <None Include="Docs\Graph API.md">
+      <Filter>Resources</Filter>
+    </None>
+    <None Include="Docs\Graph Document Schema.md">
+      <Filter>Resources</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>
@@ -93,10 +110,18 @@
     <ClInclude Include="Public\NodeGraphFactories.h">
       <Filter>Public</Filter>
     </ClInclude>
-    <ClInclude Include="Public\BlueprintNode.h"><Filter>Public</Filter></ClInclude>
-    <ClInclude Include="Public\BlueprintNodes.h"><Filter>Public</Filter></ClInclude>
-    <ClInclude Include="Public\BlueprintPins.h"><Filter>Public</Filter></ClInclude>
-    <ClInclude Include="Public\GraphPin.h"><Filter>Public</Filter></ClInclude>
+    <ClInclude Include="Public\BlueprintNode.h">
+      <Filter>Public</Filter>
+    </ClInclude>
+    <ClInclude Include="Public\BlueprintNodes.h">
+      <Filter>Public</Filter>
+    </ClInclude>
+    <ClInclude Include="Public\BlueprintPins.h">
+      <Filter>Public</Filter>
+    </ClInclude>
+    <ClInclude Include="Public\GraphPin.h">
+      <Filter>Public</Filter>
+    </ClInclude>
     <ClInclude Include="Public\BlueprintGraph.h">
       <Filter>Public</Filter>
     </ClInclude>

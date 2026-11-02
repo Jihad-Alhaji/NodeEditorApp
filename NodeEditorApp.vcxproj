@@ -172,6 +172,9 @@
     <ClCompile Include="Private\Widget.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Docs\Graph API.md" />
+    <None Include="Docs\Graph Document Schema.md" />
+    <None Include="README.md" />
     <None Include="Resources\AppConfig.config" />
     <None Include="Resources\Scripts\main.lua" />
   </ItemGroup>
