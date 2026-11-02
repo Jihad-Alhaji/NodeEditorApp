@@ -14,8 +14,8 @@ class BlueprintStartNode : public BlueprintNode
 class BlueprintPrintMessageNode : public BlueprintNode
 {
 	public: BlueprintPrintMessageNode();
-	 nlohmann::json SaveProperties() const override { return Message == "Hello from my workflow" ? nlohmann::json::object() : nlohmann::json{ { "message", Message } }; }
-	 bool LoadProperties(const nlohmann::json& value, std::string& diagnostic) override { if (!value.is_object()) { diagnostic = "expected properties object"; return false; } if (value.empty()) return true; if (value.size() != 1 || !value.contains("message") || !value["message"].is_string()) { diagnostic = "properties.message must be a string"; return false; } Message = value["message"].get<std::string>(); return true; }
+		  nlohmann::json SaveProperties() const override;
+		  bool LoadProperties(const nlohmann::json& value, std::string& diagnostic) override;
 	std::string Message = "Hello from my workflow"; 
 	bool Execute() override;
 	protected: void DrawContents() override;

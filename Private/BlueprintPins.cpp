@@ -7,7 +7,6 @@ BlueprintFlowPin::BlueprintFlowPin()
 	Role = NodeEditor::EPinRole::Flow;
 }
 
-
 std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Default_Factory::Create(NodeEditorRegistery* Registery) const
 {
 	return std::make_shared<NodeEditor::GraphPin>();

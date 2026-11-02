@@ -18,6 +18,23 @@ BlueprintPrintMessageNode::BlueprintPrintMessageNode() : BlueprintNode()
 	Size = NodeSize;
 }
 
+nlohmann::json BlueprintPrintMessageNode::SaveProperties() const
+{
+	return Message == "Hello from my workflow" ? nlohmann::json::object() : nlohmann::json{ { "message", Message } }; 
+}
+
+bool BlueprintPrintMessageNode::LoadProperties(const nlohmann::json& value, std::string& diagnostic)
+{
+	if (value.empty()) return true; 
+	if (value.size() != 1 || !value.contains("message") || !value["message"].is_string()) 
+	{ 
+		diagnostic = "properties.message must be a string"; 
+		return false; 
+	} 
+	Message = value["message"].get<std::string>(); 
+	return true; 
+}
+
 bool BlueprintPrintMessageNode::Execute()
 {
 	Logging::LogSystem::ArcLogger.Send(Logging::LogVerbosity::NOTE, Message);
