@@ -80,6 +80,7 @@ namespace NodeEditor
         a.x += 8;
         b.x -= 8;
         ImGui::SetCursorScreenPos(a);
+        ImGui::SetNextItemAllowOverlap();
         ImGui::InvisibleButton("btn", b-a);//hit box 
         if (ImGui::BeginPopupContextItem("NodeCtxMenu"))
         {
