@@ -71,36 +71,41 @@ namespace NodeEditor
         ImGui::PushID(this);
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 center = AbsoluteRect.Center();
-        float  radius = 8;
+        
         auto parent = ParentNode.lock();
         auto graph = parent ? parent->GetGraph() : nullptr;
         float zoom = graph ? graph->GetZoom() : 1.f;
+       
         ImGui::SetCursorScreenPos(AbsoluteRect.Min);
+		ImGui::BeginGroup();
         ImGui::InvisibleButton("btn", AbsoluteRect.Size());//hit box 
         if (ImGui::BeginPopupContextItem("PinCtxMenu"))
         {
             DrawContextMenu();
             ImGui::EndPopup();
         }
-        dl->AddCircleFilled(center, radius, IM_COL32(20, 220, 210, 220));
-        const char* pinLabel = Name.c_str();
-        float labelWidth = ImGui::CalcTextSize(pinLabel).x;
-        ImVec2 textPos = Type == EPinType::Input
-            ? ImVec2(center.x + radius + 4.f, center.y - ImGui::GetTextLineHeight() * 0.5f)
-            : ImVec2(center.x - radius - 4.f - labelWidth, center.y - ImGui::GetTextLineHeight() * 0.5f);
-        dl->AddText(textPos, IM_COL32(220, 220, 220, 230), Name.c_str());
+
+		DrawPinHandle();
+        if (bShowPinName)
+            DrawPinHeader();
+		if (bDrawContent && Type == EPinType::Input)
+            DrawPinContent();
+		
+		ImGui::EndGroup();
         if (bHovered)
         {
-            dl->AddCircle(center, radius + 1, IM_COL32(220, 200, 20, 220),0.f,2.f);
+            dl->AddCircle(center, PinCircleRadius + 1, IM_COL32(220, 200, 20, 220),0.f,2.f);
         }
 
+		//handle drawing the connection line when dragging a pin
         if (bDragged)
         {
             ImDrawList* dl = ImGui::GetForegroundDrawList();
             ImVec2 mPos = ImGui::GetMousePos();
             float offset = (Type == EPinType::Output ? 50.f : -50.f) * zoom;
            
-            dl->AddBezierCubic(center, {center.x + offset,center.y}, { mPos.x - offset,mPos.y }, mPos, IM_COL32(20, 220, 210, 220), 5.f);
+			
+            dl->AddBezierCubic(center, {center.x + offset,center.y}, { mPos.x - offset,mPos.y }, mPos, PinColor, 5.f);
         }
         ImGui::PopID();
     }
@@ -151,6 +156,19 @@ namespace NodeEditor
         for (const auto& [id,conn] : oldConns) {
             g->RemoveConnection(id);
         }
+    }
+
+    void GraphPin::DrawPinHandle()
+    {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 center = AbsoluteRect.Center();
+        dl->AddCircleFilled(center, PinCircleRadius, PinColor);
+    }
+
+    void GraphPin::DrawPinHeader()
+    {
+		ImGui::SameLine(Type == EPinType::Input ? 0.0f : -ImGui::CalcTextSize(Name.c_str()).x - 4.0f);
+		ImGui::Text(Name.c_str());
     }
 
 

@@ -208,6 +208,7 @@ void RegisterBlueprintGraph()
 	// Register the factories for the Blueprint pins
 	reg->RegisterPin("default", std::make_shared<BlueprintPin_Default_Factory>());
 	reg->RegisterPin("flow", std::make_shared<BlueprintPin_Flow_Factory>());
+	reg->RegisterPin("int", std::make_shared<BlueprintPin_Integer_Factory>());
 
 	// Register the factories for the Blueprint nodes
 	{//default node for testing
@@ -224,6 +225,23 @@ void RegisterBlueprintGraph()
 
 		reg->RegisterNode("Blueprint", "default", std::move(d1));
 	}
+
+	{//const integer node
+		auto d1 = std::make_shared<BlueprintNode_Factory>();
+		d1->TypeKey = "int";
+		d1->Title = "const integer";
+		d1->Inputs.push_back({ "int","in", "value.in" });
+		d1->Outputs.push_back({ "int","out", "value.out" });
+		d1->Function = [](const BlueprintNode::Args_t& in, const BlueprintNode::Args_t& out) -> bool
+		{
+			auto intPin = std::dynamic_pointer_cast<BlueprintPin_Integer>(in.back());
+			Logging::LogSystem::ArcLogger.Send(Logging::LogVerbosity::NOTE, "const integer node executed: " + std::to_string(intPin->Value));
+			return true;
+		};
+
+		reg->RegisterNode("Blueprint", "int", std::move(d1));
+	}
+
 	reg->RegisterNode("Blueprint", "Start", std::make_shared<BlueprintStartNode_Factory>());
 	reg->RegisterNode("Blueprint", "Print Message", std::make_shared<BlueprintPrintMessageNode_Factory>());
 

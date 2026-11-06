@@ -17,7 +17,7 @@ class GraphPin : public Widget, public std::enable_shared_from_this<GraphPin>
 public:
     EPinType Type = EPinType::Input;
     EPinRole Role = EPinRole::Data;
-	
+	const static inline float  PinCircleRadius = 8;
 
     std::string Name;
     // Stable semantic identity from the node definition; independent of label and PinId.
@@ -48,7 +48,21 @@ public:
 
     std::unordered_map<size_t, std::weak_ptr<class GraphConnection>> Connections;
 
-  
+
+
+    uint8_t bShowPinName :1 = true;
+	uint8_t bDrawContent : 1 = false;
+
+	ImColor PinColor = IM_COL32(20, 220, 210, 220);
+
+	//draws the pin circle
+	virtual void DrawPinHandle();
+
+	//draws the pin name
+    virtual void DrawPinHeader();
+
+	//draws the pin content, if any
+	virtual void DrawPinContent() {};
 };
 
 class GraphConnection : public std::enable_shared_from_this<GraphConnection>
