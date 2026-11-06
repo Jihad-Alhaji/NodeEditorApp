@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include "BlueprintPins.h"
+#include <sstream>
 
 BlueprintGraph::BlueprintGraph()
 {
@@ -207,8 +208,13 @@ void RegisterBlueprintGraph()
 
 	// Register the factories for the Blueprint pins
 	reg->RegisterPin("default", std::make_shared<BlueprintPin_Default_Factory>());
+
 	reg->RegisterPin("flow", std::make_shared<BlueprintPin_Flow_Factory>());
+
 	reg->RegisterPin("int", std::make_shared<BlueprintPin_Integer_Factory>());
+	reg->RegisterPin("float", std::make_shared<BlueprintPin_Float_Factory>());
+	reg->RegisterPin("bool", std::make_shared<BlueprintPin_Boolean_Factory>());
+	reg->RegisterPin("string", std::make_shared<BlueprintPin_String_Factory>());
 
 	// Register the factories for the Blueprint nodes
 	{//default node for testing
@@ -226,20 +232,80 @@ void RegisterBlueprintGraph()
 		reg->RegisterNode("Blueprint", "default", std::move(d1));
 	}
 
-	{//const integer node
+	{//integer node
 		auto d1 = std::make_shared<BlueprintNode_Factory>();
 		d1->TypeKey = "int";
-		d1->Title = "const integer";
+		d1->Title = "integer";
 		d1->Inputs.push_back({ "int","in", "value.in" });
 		d1->Outputs.push_back({ "int","out", "value.out" });
 		d1->Function = [](const BlueprintNode::Args_t& in, const BlueprintNode::Args_t& out) -> bool
 		{
-			auto intPin = std::dynamic_pointer_cast<BlueprintPin_Integer>(in.back());
-			Logging::LogSystem::ArcLogger.Send(Logging::LogVerbosity::NOTE, "const integer node executed: " + std::to_string(intPin->Value));
 			return true;
 		};
 
 		reg->RegisterNode("Blueprint", "int", std::move(d1));
+	}
+
+	{//float node
+		auto d1 = std::make_shared<BlueprintNode_Factory>();
+		d1->TypeKey = "float";
+		d1->Title = "float";
+		d1->Inputs.push_back({ "float","in", "value.in" });
+		d1->Outputs.push_back({ "float","out", "value.out" });
+		d1->Function = [](const BlueprintNode::Args_t& in, const BlueprintNode::Args_t& out) -> bool
+		{
+			return true;
+		};
+
+		reg->RegisterNode("Blueprint", "float", std::move(d1));
+	}
+	{//bool node
+		auto d1 = std::make_shared<BlueprintNode_Factory>();
+		d1->TypeKey = "bool";
+		d1->Title = "boolean";
+		d1->Inputs.push_back({ "bool","in", "value.in" });
+		d1->Outputs.push_back({ "bool","out", "value.out" });
+		d1->Function = [](const BlueprintNode::Args_t& in, const BlueprintNode::Args_t& out) -> bool
+		{
+			return true;
+		};
+
+		reg->RegisterNode("Blueprint", "bool", std::move(d1));
+	}
+	{//string node
+		auto d1 = std::make_shared<BlueprintNode_Factory>();
+		d1->TypeKey = "string";
+		d1->Title = "string";
+		d1->Inputs.push_back({ "string","in", "value.in" });
+		d1->Outputs.push_back({ "string","out", "value.out" });
+		d1->Function = [](const BlueprintNode::Args_t& in, const BlueprintNode::Args_t& out) -> bool
+		{
+			return true;
+		};
+
+		reg->RegisterNode("Blueprint", "string", std::move(d1));
+	}
+	{//string node
+		auto d1 = std::make_shared<BlueprintNode_Factory>();
+		d1->TypeKey = "debug_print";
+		d1->Title = "print";
+		d1->Inputs.push_back({ "flow","in", "exec.in" });
+		d1->Outputs.push_back({ "flow","out", "exec.out" });
+		d1->Inputs.push_back({ "default","in", "value.in" });
+		d1->Function = [](const BlueprintNode::Args_t& in, const BlueprintNode::Args_t& out) -> bool
+		{
+			std::stringstream ss;
+			ss << "debug message: \n";
+			for (auto [i,con] : in[1]->Connections)
+			{
+				auto from = con.lock()->From.lock();
+				ss << "[" << from->ParentNode.lock()->Title << "].[" << from->PinKey << "] : " <<nlohmann::to_string(from->SaveProperties()) << "\n";
+			}
+			ArcNote(ss.str())
+			return true;
+		};
+
+		reg->RegisterNode("Blueprint", "debug_print", std::move(d1));
 	}
 
 	reg->RegisterNode("Blueprint", "Start", std::make_shared<BlueprintStartNode_Factory>());
