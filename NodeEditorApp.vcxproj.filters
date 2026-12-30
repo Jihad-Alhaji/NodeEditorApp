@@ -14,6 +14,9 @@
     <Filter Include="Resources">
       <UniqueIdentifier>{e8a8eef9-f136-4930-8d8a-feb471b4cb8a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Docs">
+      <UniqueIdentifier>{dcb66608-ed79-4863-9ea9-aba6cca80766}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\Source.cpp">
@@ -61,6 +64,15 @@
     <ClCompile Include="Private\BlueprintGraph.cpp">
       <Filter>Private</Filter>
     </ClCompile>
+    <ClCompile Include="Private\ExtendedNodes.cpp">
+      <Filter>Private</Filter>
+    </ClCompile>
+    <ClCompile Include="Private\Theme.cpp">
+      <Filter>Private</Filter>
+    </ClCompile>
+    <ClCompile Include="Private\MiniMap.cpp">
+      <Filter>Private</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\AppConfig.config">
@@ -77,6 +89,30 @@
     </None>
     <None Include="Docs\Graph Document Schema.md">
       <Filter>Resources</Filter>
+    </None>
+    <None Include="Docs\AGENT_TASKS.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="Docs\API_REFERENCE.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="Docs\ARCHITECTURE.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="Docs\DEVELOPMENT_PLAN.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="Docs\EXTENDED_NODES_HANDOFF.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="Docs\NEXT_AGENT_PROMPT.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="Docs\PLUGIN_GUIDE.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="Docs\UI_DESIGN_GUIDE.md">
+      <Filter>Docs</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>
@@ -123,6 +159,18 @@
       <Filter>Public</Filter>
     </ClInclude>
     <ClInclude Include="Public\BlueprintGraph.h">
+      <Filter>Public</Filter>
+    </ClInclude>
+    <ClInclude Include="Public\Theme.h">
+      <Filter>Public</Filter>
+    </ClInclude>
+    <ClInclude Include="Public\MiniMap.h">
+      <Filter>Public</Filter>
+    </ClInclude>
+    <ClInclude Include="Private\Nodes\MathNodes.h">
+      <Filter>Public</Filter>
+    </ClInclude>
+    <ClInclude Include="Public\ExtendedNodes.h">
       <Filter>Public</Filter>
     </ClInclude>
   </ItemGroup>

@@ -8,7 +8,10 @@
 #include <unordered_map>
 #include <unordered_set>
 #include "BlueprintPins.h"
+#include "ExtendedNodes.h"
 #include <sstream>
+
+using namespace NodeEditor;
 
 BlueprintGraph::BlueprintGraph()
 {
@@ -310,6 +313,92 @@ void RegisterBlueprintGraph()
 
 	reg->RegisterNode("Blueprint", "Start", std::make_shared<BlueprintStartNode_Factory>());
 	reg->RegisterNode("Blueprint", "Print Message", std::make_shared<BlueprintPrintMessageNode_Factory>());
+
+	// === Extended Nodes ===
+	// Math
+	reg->RegisterNode("Blueprint", "Math.Add", std::make_shared<MathAddNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Subtract", std::make_shared<MathSubtractNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Multiply", std::make_shared<MathMultiplyNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Divide", std::make_shared<MathDivideNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Modulo", std::make_shared<MathModuloNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Power", std::make_shared<MathPowerNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Min", std::make_shared<MathMinNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Max", std::make_shared<MathMaxNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Negate", std::make_shared<MathNegateNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Abs", std::make_shared<MathAbsNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Sqrt", std::make_shared<MathSqrtNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Sin", std::make_shared<MathSinNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Cos", std::make_shared<MathCosNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Tan", std::make_shared<MathTanNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Log", std::make_shared<MathLogNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Exp", std::make_shared<MathExpNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Floor", std::make_shared<MathFloorNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Ceil", std::make_shared<MathCeilNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Round", std::make_shared<MathRoundNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Sign", std::make_shared<MathSignNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.Pi", std::make_shared<MathPiNode_Factory>());
+	reg->RegisterNode("Blueprint", "Math.E", std::make_shared<MathE_Factory>());
+
+	// Logic / Flow
+	reg->RegisterNode("Blueprint", "Flow.Branch", std::make_shared<BranchNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.Equal", std::make_shared<CompareEqualNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.NotEqual", std::make_shared<CompareNotEqualNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.Less", std::make_shared<CompareLessNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.LessEqual", std::make_shared<CompareLessEqualNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.Greater", std::make_shared<CompareGreaterNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.GreaterEqual", std::make_shared<CompareGreaterEqualNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.NearlyEqual", std::make_shared<CompareNearlyEqualNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.And", std::make_shared<LogicAndNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.Or", std::make_shared<LogicOrNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.Xor", std::make_shared<LogicXorNode_Factory>());
+	reg->RegisterNode("Blueprint", "Logic.Not", std::make_shared<LogicNotNode_Factory>());
+	reg->RegisterNode("Blueprint", "Flow.Sequence", std::make_shared<SequenceNode_Factory>());
+	reg->RegisterNode("Blueprint", "Flow.DoOnce", std::make_shared<DoOnceNode_Factory>());
+	reg->RegisterNode("Blueprint", "Flow.FlipFlop", std::make_shared<FlipFlopNode_Factory>());
+	reg->RegisterNode("Blueprint", "Flow.Gate", std::make_shared<GateNode_Factory>());
+	reg->RegisterNode("Blueprint", "Flow.Delay", std::make_shared<DelayNode_Factory>());
+	reg->RegisterNode("Blueprint", "Flow.ForLoop", std::make_shared<ForLoopNode_Factory>());
+	reg->RegisterNode("Blueprint", "Flow.WhileLoop", std::make_shared<WhileLoopNode_Factory>());
+
+	// Variables
+	reg->RegisterNode("Blueprint", "Variables.Get", std::make_shared<GetVariableNode_Factory>());
+	reg->RegisterNode("Blueprint", "Variables.Set", std::make_shared<SetVariableNode_Factory>());
+
+	// Conversion
+	reg->RegisterNode("Blueprint", "Conversion.ToString", std::make_shared<ToStringNode_Factory>());
+	reg->RegisterNode("Blueprint", "Conversion.ToInt", std::make_shared<ToIntNode_Factory>());
+	reg->RegisterNode("Blueprint", "Conversion.ToFloat", std::make_shared<ToFloatNode_Factory>());
+	reg->RegisterNode("Blueprint", "Conversion.ToBool", std::make_shared<ToBoolNode_Factory>());
+
+	// String
+	reg->RegisterNode("Blueprint", "String.Concat", std::make_shared<StringConcatNode_Factory>());
+	reg->RegisterNode("Blueprint", "String.Format", std::make_shared<StringFormatNode_Factory>());
+	reg->RegisterNode("Blueprint", "String.Length", std::make_shared<StringLengthNode_Factory>());
+	reg->RegisterNode("Blueprint", "String.Substring", std::make_shared<StringSubstringNode_Factory>());
+	reg->RegisterNode("Blueprint", "String.Contains", std::make_shared<StringContainsNode_Factory>());
+
+	// Vector
+	reg->RegisterNode("Blueprint", "Vector.Vector2", std::make_shared<Vector2Node_Factory>());
+	reg->RegisterNode("Blueprint", "Vector.Vector3", std::make_shared<Vector3Node_Factory>());
+	reg->RegisterNode("Blueprint", "Vector2.Add", std::make_shared<Vector2AddNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector2.Subtract", std::make_shared<Vector2SubtractNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector2.Multiply", std::make_shared<Vector2MultiplyNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector2.Dot", std::make_shared<Vector2DotNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector2.Length", std::make_shared<Vector2LengthNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector2.Normalize", std::make_shared<Vector2NormalizeNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector2.Lerp", std::make_shared<Vector2LerpNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector3.Add", std::make_shared<Vector3AddNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector3.Subtract", std::make_shared<Vector3SubtractNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector3.Dot", std::make_shared<Vector3DotNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector3.Cross", std::make_shared<Vector3CrossNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector3.Length", std::make_shared<Vector3LengthNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector3.Normalize", std::make_shared<Vector3NormalizeNode_Factory>());
+	reg->RegisterNode("Blueprint", "Vector3.Lerp", std::make_shared<Vector3LerpNode_Factory>());
+
+	// Debug/Utility
+	reg->RegisterNode("Blueprint", "Debug.Print", std::make_shared<PrintNode_Factory>());
+	reg->RegisterNode("Blueprint", "Debug.Comment", std::make_shared<CommentNode_Factory>());
+	reg->RegisterNode("Blueprint", "Debug.Reroute", std::make_shared<RerouteNode_Factory>());
 
 }
 

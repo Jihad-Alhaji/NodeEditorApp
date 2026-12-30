@@ -8,8 +8,9 @@
 #include"NodeEditorRegistery.h"
 #include"BlueprintGraph.h"
 #include"BlueprintPins.h"
+#include"Theme.h"
 
-
+using namespace NodeEditor;
 bool MyApp::Init()
 {
 	if (!ArcApp::Init())
@@ -17,15 +18,9 @@ bool MyApp::Init()
 		return false;
 	}
 
-	ImGuiIO& io = ImGui::GetIO(); (void)io;
-	
-	// Load and set up fonts
-	ImFontAtlas* fontAtlas = io.Fonts;
-	fontAtlas->Clear();
-	ImFont* myFont = fontAtlas->AddFontFromFileTTF((GetResourcesDir() + "Fonts/Lato-Regular.ttf").c_str(), 20);
-	io.FontDefault = myFont;
+	// Initialize theme system (loads fonts, applies ImGui style)
+	Theme::Get().Initialize(GetResourcesDir());
 
-	
 	m_CloseTex = Graphics::ResourceTexManager::GetOrCreate(GetResourcesDir() + "Icons/close.png");
 	m_MaximizeTex = Graphics::ResourceTexManager::GetOrCreate(GetResourcesDir() + "Icons/fullscreen.png");
 	m_MinimizeTex = Graphics::ResourceTexManager::GetOrCreate(GetResourcesDir() + "Icons/minimize.png");
@@ -35,8 +30,8 @@ bool MyApp::Init()
 
 	Lua().script_file(GetResourcesDir() + "Scripts/main.lua");
 
-    mUIRoot = std::make_shared<UIManager>(Vec2( m_WinWidth, m_WinHeight ));
-	
+	mUIRoot = std::make_shared<UIManager>(Vec2( m_WinWidth, m_WinHeight ));
+
 
 	//initialize blueprint graphs
 	RegisterBlueprintGraph();

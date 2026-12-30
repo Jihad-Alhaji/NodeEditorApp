@@ -1,7 +1,10 @@
 #include "GraphNode.h"
 #include "GraphView.h"
+#include "GraphPin.h"
+#include "Theme.h"
 #include <ArcLog/LogSystem.h>
 #include <set>
+#include <algorithm>
 
 namespace NodeEditor
 {
@@ -19,6 +22,12 @@ namespace NodeEditor
         VB_OutPins->SetAlignment(EAlign::Right, EAlign::Center);
         VB_OutPins->SetAutoSize(true);
         AddChild(VB_OutPins);
+
+        // Animation state
+        m_CreationAnim = 1.0f;
+        m_DeletionAnim = 0.0f;
+        m_HoverAnim = 0.0f;
+        m_SelectedAnim = 0.0f;
     }
 
     void GraphNode::UpdateLayout(const Rect& ParentRect)
@@ -68,48 +77,229 @@ namespace NodeEditor
         }
     }
     
+    void GraphNode::Tick(double DeltaTime)
+    {
+        const float dt = static_cast<float>(DeltaTime);
+        const auto& theme = Theme::Get();
+
+        // Creation animation: 0.8 -> 1.0 with ease-out-back
+        if (m_CreationAnim < 1.0f)
+        {
+            m_CreationAnim = std::min(1.0f, m_CreationAnim + dt / Theme::Anim_Normal);
+            // Ease-out-back
+            float t = m_CreationAnim;
+            float c1 = 1.70158f;
+            float c3 = c1 + 1.0f;
+            m_CreationAnim = 1.0f + c3 * std::pow(t - 1.0f, 3) + c1 * std::pow(t - 1.0f, 2);
+            m_CreationAnim = std::clamp(m_CreationAnim, 0.0f, 1.0f);
+        }
+
+        // Deletion animation: 1.0 -> 0.8 + fade
+        if (m_PendingDeletion)
+        {
+            m_DeletionAnim = std::min(1.0f, m_DeletionAnim + dt / (Theme::Anim_Fast * 0.75f));
+            if (m_DeletionAnim >= 1.0f && m_DeletionCallback)
+            {
+                m_DeletionCallback();
+                m_DeletionCallback = nullptr;
+                m_PendingDeletion = false;
+            }
+        }
+
+        // Hover animation
+        float hoverTarget = bHovered ? 1.0f : 0.0f;
+        m_HoverAnim += (hoverTarget - m_HoverAnim) * std::min(1.0f, dt * 10.0f);
+
+        // Selected animation
+        float selectedTarget = bFocused ? 1.0f : 0.0f;
+        m_SelectedAnim += (selectedTarget - m_SelectedAnim) * std::min(1.0f, dt * 8.0f);
+
+        // Executing pulse animation
+        if (bIsExecuting)
+        {
+            m_ExecutingAnim += dt * 4.0f; // 2 cycles per second
+            if (m_ExecutingAnim > 2.0f * 3.14159f)
+                m_ExecutingAnim -= 2.0f * 3.14159f;
+        }
+        else
+        {
+            m_ExecutingAnim = 0.0f;
+        }
+
+        Widget::Tick(DeltaTime);
+    }
+
     void GraphNode::Draw()
     {
+        if (m_PendingDeletion && m_DeletionAnim >= 1.0f)
+            return; // Wait for callback
+
         ImGui::PushID(this);
-       
+
         ImDrawList* dl = ImGui::GetWindowDrawList();
+        const auto& theme = Theme::Get();
+        const auto& colors = theme.GetColors();
+
         ImVec2 a = AbsoluteRect.Min;
         ImVec2 b = AbsoluteRect.Max;
-        
-        //padding so pins appear outside a little
-        a.x += 8;
-        b.x -= 8;
-        ImGui::SetCursorScreenPos(a);
+
+        // Apply creation animation scale
+        float animScale = m_CreationAnim;
+        if (m_PendingDeletion)
+        {
+            animScale = 1.0f - m_DeletionAnim * 0.2f; // 1.0 -> 0.8
+        }
+
+        ImVec2 center = (a + b) * 0.5f;
+        ImVec2 size = (b - a) * animScale;
+        a = center - size * 0.5f;
+        b = center + size * 0.5f;
+
+        // Apply deletion fade
+        float alpha = 1.0f;
+        if (m_PendingDeletion)
+        {
+            alpha = 1.0f - m_DeletionAnim;
+        }
+        if (bIsDisabled)
+        {
+            alpha *= colors.Disabled_Opacity;
+        }
+
+        // Hit test area (slightly larger for pins)
+        ImVec2 hitA = a;
+        ImVec2 hitB = b;
+        hitA.x -= 8;
+        hitB.x += 8;
+
+        ImGui::SetCursorScreenPos(hitA);
         ImGui::SetNextItemAllowOverlap();
-        ImGui::InvisibleButton("btn", b-a);//hit box 
+        ImGui::InvisibleButton("btn", hitB - hitA);
         if (ImGui::BeginPopupContextItem("NodeCtxMenu"))
         {
             DrawContextMenu();
             ImGui::EndPopup();
         }
-        // Node background
-        dl->AddRectFilled(a, b, IM_COL32(60, 60, 60, 220), 6.0f);
-        
-        // Header bar
-        ImVec2 headerB = ImVec2(b.x, a.y + 22.0f);
-        dl->AddRectFilled(a, headerB, IM_COL32(30, 30, 30, 220), 6.0f);
 
-        // Title
-        dl->AddText(ImVec2(a.x + 8.0f, a.y + 4.0f), IM_COL32_WHITE, Title.c_str());
+        // Determine colors based on state
+        ImVec4 bgColor = colors.BG_Secondary;
+        ImVec4 headerColor = theme.GetNodeHeaderColor(TypeKey);
+        ImVec4 borderColor = colors.Border_Subtle;
+        float borderWidth = 1.0f;
 
-        DrawContents();
-        
-        if (bFocused)
+        if (bHasError)
         {
-            dl->AddRect(a, b, IM_COL32(220, 200, 20, 220), 6.f, 0, 2.f);
+            bgColor = colors.Error_BG;
+            borderColor = colors.Error_Border;
+            borderWidth = 2.0f;
         }
-        //draws children including pins
+        else if (bIsExecuting)
+        {
+            // Pulsing header for executing nodes
+            float pulse = (std::sin(m_ExecutingAnim) + 1.0f) * 0.5f;
+            headerColor = ImVec4(
+                headerColor.x * (1.0f - pulse * 0.3f) + colors.Node_Event.x * pulse * 0.3f,
+                headerColor.y * (1.0f - pulse * 0.3f) + colors.Node_Event.y * pulse * 0.3f,
+                headerColor.z * (1.0f - pulse * 0.3f) + colors.Node_Event.z * pulse * 0.3f,
+                headerColor.w
+            );
+            borderColor = colors.Node_Event;
+            borderWidth = 2.0f;
+        }
+        else if (bFocused)
+        {
+            borderColor = colors.Border_Focus;
+            borderWidth = 2.0f;
+        }
+        else if (m_HoverAnim > 0.0f)
+        {
+            // Subtle hover effect on border
+            borderColor = ImVec4(
+                colors.Border_Subtle.x + (colors.Border_Default.x - colors.Border_Subtle.x) * m_HoverAnim,
+                colors.Border_Subtle.y + (colors.Border_Default.y - colors.Border_Subtle.y) * m_HoverAnim,
+                colors.Border_Subtle.z + (colors.Border_Default.z - colors.Border_Subtle.z) * m_HoverAnim,
+                colors.Border_Subtle.w
+            );
+            borderWidth = 1.0f + m_HoverAnim * 0.5f;
+        }
+
+        // Header background color
+        ImVec4 headerBgColor = colors.BG_Tertiary;
+        if (m_HoverAnim > 0.0f)
+        {
+            headerBgColor = ImVec4(
+                colors.BG_Tertiary.x + (colors.BG_Hover.x - colors.BG_Tertiary.x) * m_HoverAnim,
+                colors.BG_Tertiary.y + (colors.BG_Hover.y - colors.BG_Tertiary.y) * m_HoverAnim,
+                colors.BG_Tertiary.z + (colors.BG_Hover.z - colors.BG_Tertiary.z) * m_HoverAnim,
+                colors.BG_Tertiary.w
+            );
+        }
+
+        // Draw node background with shadow
+        theme.DrawShadowedRect(dl, a, b, bgColor, Theme::Radius_Medium);
+
+        // Draw border
+        dl->AddRect(a, b, Theme::ToU32(borderColor, alpha), Theme::Radius_Medium, 0, borderWidth);
+
+        // Draw header background
+        ImVec2 headerB = ImVec2(b.x, a.y + Theme::Node_Header_Height);
+        dl->AddRectFilled(a, headerB, Theme::ToU32(headerBgColor, alpha), Theme::Radius_Medium, ImDrawFlags_RoundCornersTop);
+
+        // Draw header accent bar (left side)
+        float accentWidth = 4.0f;
+        dl->AddRectFilled(
+            ImVec2(a.x, a.y),
+            ImVec2(a.x + accentWidth, headerB.y),
+            Theme::ToU32(headerColor, alpha),
+            Theme::Radius_Medium, ImDrawFlags_RoundCornersTopLeft
+        );
+
+        // Draw title
+        ImFont* titleFont = theme.GetFontSemiBold();
+        if (titleFont)
+        {
+            ImGui::PushFont(titleFont);
+        }
+        ImVec2 titlePos = ImVec2(a.x + accentWidth + Theme::Space_2, a.y + (Theme::Node_Header_Height - titleFont->FontSize) * 0.5f);
+        dl->AddText(titleFont, titleFont->FontSize, titlePos, Theme::ToU32(colors.Text_Primary, alpha), Title.c_str());
+        if (titleFont)
+        {
+            ImGui::PopFont();
+        }
+
+        // Draw error indicator
+        if (bHasError)
+        {
+            ImVec2 errPos = ImVec2(b.x - Theme::Node_Header_Height, a.y + 2.0f);
+            dl->AddCircleFilled(errPos, 6.0f, Theme::ToU32(colors.Accent_Red, alpha));
+            // Error icon (exclamation)
+            dl->AddText(titleFont, titleFont->FontSize * 0.8f, ImVec2(errPos.x - 2.0f, errPos.y - 5.0f), Theme::ToU32(colors.Text_Inverse, alpha), "!");
+        }
+
+        // Draw executing indicator
+        if (bIsExecuting)
+        {
+            ImVec2 execPos = ImVec2(b.x - Theme::Node_Header_Height, a.y + 2.0f);
+            float pulse = (std::sin(m_ExecutingAnim) + 1.0f) * 0.5f;
+            dl->AddCircleFilled(execPos, 6.0f + pulse * 3.0f, Theme::ToU32(colors.Node_Event, alpha * (0.5f + pulse * 0.5f)));
+        }
+
+        // Draw selection glow
+        if (m_SelectedAnim > 0.0f)
+        {
+            float glowAlpha = m_SelectedAnim * 0.3f;
+            ImVec2 glowA = ImVec2(a.x - 4, a.y - 4);
+            ImVec2 glowB = ImVec2(b.x + 4, b.y + 4);
+            dl->AddRect(glowA, glowB, Theme::ToU32(colors.Selection_Glow, glowAlpha), Theme::Radius_Medium + 4, 0, 2.0f + m_SelectedAnim * 2.0f);
+        }
+
+        // Draw contents (custom widget content between pins)
+        DrawContents();
+
+        // Draw children (pins)
         Widget::Draw();
-        
-       
-       
+
         ImGui::PopID();
-        
     }
 
     void GraphNode::DrawContextMenu()
@@ -275,6 +465,33 @@ namespace NodeEditor
         g->SetFocusedNode(shared_from_this());
         return true;
     }
-    
+
+    bool GraphNode::OnFocusLost(WidgetEvent& Even)
+    {
+        return false;
+    }
+
+    bool GraphNode::OnMouseEnter(WidgetEvent& e)
+    {
+        return false;
+    }
+
+    bool GraphNode::OnMouseLeave(WidgetEvent& e)
+    {
+        return false;
+    }
+
+    void GraphNode::StartCreationAnimation()
+    {
+        m_CreationAnim = 0.8f; // Start at 0.8, will animate to 1.0 in Tick()
+    }
+
+    void GraphNode::StartDeletionAnimation(std::function<void()> onComplete)
+    {
+        m_PendingDeletion = true;
+        m_DeletionAnim = 0.0f;
+        m_DeletionCallback = std::move(onComplete);
+    }
+
 
 }

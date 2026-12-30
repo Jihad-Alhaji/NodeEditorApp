@@ -159,37 +159,52 @@
     <ClCompile Include="Private\BlueprintNode.cpp" />
     <ClCompile Include="Private\BlueprintNodes.cpp" />
     <ClCompile Include="Private\BlueprintPins.cpp" />
+    <ClCompile Include="Private\ExtendedNodes.cpp" />
     <ClCompile Include="Private\GraphPin.cpp" />
     <ClCompile Include="Private\GraphNode.cpp" />
     <ClCompile Include="Private\GraphView.cpp" />
+    <ClCompile Include="Private\MiniMap.cpp" />
     <ClCompile Include="Private\MyApp.cpp" />
     <ClCompile Include="Private\NGEditor.cpp" />
     <ClCompile Include="Private\NodeEditorRegistery.cpp" />
     <ClCompile Include="Private\Source.cpp" />
+    <ClCompile Include="Private\Theme.cpp" />
     <ClCompile Include="Private\UIManager.cpp" />
     <ClCompile Include="Private\UI_HorizontalBox.cpp" />
     <ClCompile Include="Private\UI_VerticalBox.cpp" />
     <ClCompile Include="Private\Widget.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Docs\AGENT_TASKS.md" />
+    <None Include="Docs\API_REFERENCE.md" />
+    <None Include="Docs\ARCHITECTURE.md" />
+    <None Include="Docs\DEVELOPMENT_PLAN.md" />
+    <None Include="Docs\EXTENDED_NODES_HANDOFF.md" />
     <None Include="Docs\Graph API.md" />
     <None Include="Docs\Graph Document Schema.md" />
+    <None Include="Docs\NEXT_AGENT_PROMPT.md" />
+    <None Include="Docs\PLUGIN_GUIDE.md" />
+    <None Include="Docs\UI_DESIGN_GUIDE.md" />
     <None Include="README.md" />
     <None Include="Resources\AppConfig.config" />
     <None Include="Resources\Scripts\main.lua" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Private\Nodes\MathNodes.h" />
     <ClInclude Include="Public\BlueprintGraph.h" />
     <ClInclude Include="Public\BlueprintNode.h" />
     <ClInclude Include="Public\BlueprintNodes.h" />
     <ClInclude Include="Public\BlueprintPins.h" />
+    <ClInclude Include="Public\ExtendedNodes.h" />
     <ClInclude Include="Public\GraphPin.h" />
     <ClInclude Include="Public\GraphNode.h" />
     <ClInclude Include="Public\GraphView.h" />
+    <ClInclude Include="Public\MiniMap.h" />
     <ClInclude Include="Public\MyApp.h" />
     <ClInclude Include="Public\NGEditor.h" />
     <ClInclude Include="Public\NodeEditorRegistery.h" />
     <ClInclude Include="Public\NodeGraphFactories.h" />
+    <ClInclude Include="Public\Theme.h" />
     <ClInclude Include="Public\UIManager.h" />
     <ClInclude Include="Public\UI_HorizontalBox.h" />
     <ClInclude Include="Public\UI_VerticalBox.h" />

@@ -12,7 +12,7 @@ std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Default_Factory::Create(NodeE
 BlueprintFlowPin::BlueprintFlowPin()
 {
 	Role = NodeEditor::EPinRole::Flow;
-	PinColor = IM_COL32(155, 155, 155, 255);
+	PinDataType = "flow";
 }
 
 std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Flow_Factory::Create(NodeEditorRegistery*) const
@@ -23,7 +23,7 @@ std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Flow_Factory::Create(NodeEdit
 //integer
 BlueprintPin_Integer::BlueprintPin_Integer()
 {
-	PinColor = IM_COL32(0, 170, 255, 255);
+	PinDataType = "int";
 	bDrawContent = true;
 }
 
@@ -60,8 +60,7 @@ std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Integer_Factory::Create(NodeE
 //float
 BlueprintPin_Float::BlueprintPin_Float()
 {
-	//specific color for each type
-	PinColor = IM_COL32(40, 200, 120, 255);
+	PinDataType = "float";
 	bDrawContent = true;
 }
 
@@ -99,8 +98,7 @@ std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Float_Factory::Create(NodeEdi
 //boolean
 BlueprintPin_Boolean::BlueprintPin_Boolean()
 {
-	//specific color for each type
-	PinColor = IM_COL32(220, 60, 60, 255);
+	PinDataType = "bool";
 	bDrawContent = true;
 }
 
@@ -139,8 +137,7 @@ std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Boolean_Factory::Create(NodeE
 //string
 BlueprintPin_String::BlueprintPin_String()
 {
-	//specific color for each type
-	PinColor = IM_COL32(220, 80, 200, 255);
+	PinDataType = "string";
 	bDrawContent = true;
 }
 
@@ -172,4 +169,242 @@ bool BlueprintPin_String::LoadProperties(const nlohmann::json& value, std::strin
 std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_String_Factory::Create(NodeEditorRegistery*) const
 {
 	return std::make_shared<BlueprintPin_String>();
+}
+
+
+// Vector2
+BlueprintPin_Vector2::BlueprintPin_Vector2()
+{
+	PinDataType = "vector";
+	bDrawContent = true;
+}
+
+void BlueprintPin_Vector2::DrawPinContent()
+{
+	ImGui::PushItemWidth(60.f);
+	ImGui::SameLine();
+	ImGui::DragFloat2("##val", &Value.x, 0.1f, FLT_MIN, FLT_MAX, "%.3f");
+}
+
+nlohmann::json BlueprintPin_Vector2::SaveProperties() const
+{
+	nlohmann::json Ar = nlohmann::json::object();
+	Ar["x"] = Value.x;
+	Ar["y"] = Value.y;
+	return Ar;
+}
+
+bool BlueprintPin_Vector2::LoadProperties(const nlohmann::json& value, std::string& diagnostic)
+{
+	if (value.contains("x") && value.contains("y"))
+	{
+		Value.x = value["x"].get<float>();
+		Value.y = value["y"].get<float>();
+		return true;
+	}
+	diagnostic = "missing 'x' or 'y' property for vector2 pin";
+	return false;
+}
+
+std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Vector2_Factory::Create(NodeEditorRegistery*) const
+{
+	return std::make_shared<BlueprintPin_Vector2>();
+}
+
+
+// Vector3
+BlueprintPin_Vector3::BlueprintPin_Vector3()
+{
+	PinDataType = "vector";
+	bDrawContent = true;
+}
+
+void BlueprintPin_Vector3::DrawPinContent()
+{
+	ImGui::PushItemWidth(60.f);
+	ImGui::SameLine();
+	ImGui::DragFloat3("##val", &Value.x, 0.1f, FLT_MIN, FLT_MAX, "%.3f");
+}
+
+nlohmann::json BlueprintPin_Vector3::SaveProperties() const
+{
+	nlohmann::json Ar = nlohmann::json::object();
+	Ar["x"] = Value.x;
+	Ar["y"] = Value.y;
+	Ar["z"] = Value.z;
+	return Ar;
+}
+
+bool BlueprintPin_Vector3::LoadProperties(const nlohmann::json& value, std::string& diagnostic)
+{
+	if (value.contains("x") && value.contains("y") && value.contains("z"))
+	{
+		Value.x = value["x"].get<float>();
+		Value.y = value["y"].get<float>();
+		Value.z = value["z"].get<float>();
+		return true;
+	}
+	diagnostic = "missing 'x', 'y', or 'z' property for vector3 pin";
+	return false;
+}
+
+std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Vector3_Factory::Create(NodeEditorRegistery*) const
+{
+	return std::make_shared<BlueprintPin_Vector3>();
+}
+
+
+// Vector4
+BlueprintPin_Vector4::BlueprintPin_Vector4()
+{
+	PinDataType = "vector";
+	bDrawContent = true;
+}
+
+void BlueprintPin_Vector4::DrawPinContent()
+{
+	ImGui::PushItemWidth(60.f);
+	ImGui::SameLine();
+	ImGui::DragFloat4("##val", &Value.x, 0.1f, FLT_MIN, FLT_MAX, "%.3f");
+}
+
+nlohmann::json BlueprintPin_Vector4::SaveProperties() const
+{
+	nlohmann::json Ar = nlohmann::json::object();
+	Ar["x"] = Value.x;
+	Ar["y"] = Value.y;
+	Ar["z"] = Value.z;
+	Ar["w"] = Value.w;
+	return Ar;
+}
+
+bool BlueprintPin_Vector4::LoadProperties(const nlohmann::json& value, std::string& diagnostic)
+{
+	if (value.contains("x") && value.contains("y") && value.contains("z") && value.contains("w"))
+	{
+		Value.x = value["x"].get<float>();
+		Value.y = value["y"].get<float>();
+		Value.z = value["z"].get<float>();
+		Value.w = value["w"].get<float>();
+		return true;
+	}
+	diagnostic = "missing 'x', 'y', 'z', or 'w' property for vector4 pin";
+	return false;
+}
+
+std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Vector4_Factory::Create(NodeEditorRegistery*) const
+{
+	return std::make_shared<BlueprintPin_Vector4>();
+}
+
+
+// Rotator
+BlueprintPin_Rotator::BlueprintPin_Rotator()
+{
+	PinDataType = "vector"; // Rotator is a 3D vector
+	bDrawContent = true;
+}
+
+void BlueprintPin_Rotator::DrawPinContent()
+{
+	ImGui::PushItemWidth(60.f);
+	ImGui::SameLine();
+	ImGui::DragFloat3("##val", &Value.x, 1.0f, -360.0f, 360.0f, "%.1f");
+}
+
+nlohmann::json BlueprintPin_Rotator::SaveProperties() const
+{
+	nlohmann::json Ar = nlohmann::json::object();
+	Ar["pitch"] = Value.x;
+	Ar["yaw"] = Value.y;
+	Ar["roll"] = Value.z;
+	return Ar;
+}
+
+bool BlueprintPin_Rotator::LoadProperties(const nlohmann::json& value, std::string& diagnostic)
+{
+	if (value.contains("pitch") && value.contains("yaw") && value.contains("roll"))
+	{
+		Value.x = value["pitch"].get<float>();
+		Value.y = value["yaw"].get<float>();
+		Value.z = value["roll"].get<float>();
+		return true;
+	}
+	diagnostic = "missing 'pitch', 'yaw', or 'roll' property for rotator pin";
+	return false;
+}
+
+std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Rotator_Factory::Create(NodeEditorRegistery*) const
+{
+	return std::make_shared<BlueprintPin_Rotator>();
+}
+
+
+// Transform
+BlueprintPin_Transform::BlueprintPin_Transform()
+{
+	PinDataType = "object"; // Transform is a complex object
+	bDrawContent = true;
+}
+
+void BlueprintPin_Transform::DrawPinContent()
+{
+	ImGui::PushItemWidth(60.f);
+	ImGui::SameLine();
+	if (ImGui::DragFloat3("Loc", &Location.x, 0.1f, FLT_MIN, FLT_MAX, "%.3f"))
+	{
+		// Location changed
+	}
+	ImGui::SameLine();
+	if (ImGui::DragFloat3("Rot", &Rotation.x, 1.0f, -360.0f, 360.0f, "%.1f"))
+	{
+		// Rotation changed
+	}
+	ImGui::SameLine();
+	if (ImGui::DragFloat3("Scl", &Scale.x, 0.1f, 0.001f, FLT_MAX, "%.3f"))
+	{
+		// Scale changed
+	}
+}
+
+nlohmann::json BlueprintPin_Transform::SaveProperties() const
+{
+	nlohmann::json Ar = nlohmann::json::object();
+	Ar["location"] = {{"x", Location.x}, {"y", Location.y}, {"z", Location.z}};
+	Ar["rotation"] = {{"pitch", Rotation.x}, {"yaw", Rotation.y}, {"roll", Rotation.z}};
+	Ar["scale"] = {{"x", Scale.x}, {"y", Scale.y}, {"z", Scale.z}};
+	return Ar;
+}
+
+bool BlueprintPin_Transform::LoadProperties(const nlohmann::json& value, std::string& diagnostic)
+{
+	if (value.contains("location") && value.contains("rotation") && value.contains("scale"))
+	{
+		auto& loc = value["location"];
+		auto& rot = value["rotation"];
+		auto& scl = value["scale"];
+
+		if (loc.contains("x") && loc.contains("y") && loc.contains("z") &&
+			rot.contains("pitch") && rot.contains("yaw") && rot.contains("roll") &&
+			scl.contains("x") && scl.contains("y") && scl.contains("z"))
+		{
+			Location.x = loc["x"].get<float>();
+			Location.y = loc["y"].get<float>();
+			Location.z = loc["z"].get<float>();
+			Rotation.x = rot["pitch"].get<float>();
+			Rotation.y = rot["yaw"].get<float>();
+			Rotation.z = rot["roll"].get<float>();
+			Scale.x = scl["x"].get<float>();
+			Scale.y = scl["y"].get<float>();
+			Scale.z = scl["z"].get<float>();
+			return true;
+		}
+	}
+	diagnostic = "missing required properties for transform pin";
+	return false;
+}
+
+std::shared_ptr<NodeEditor::GraphPin> BlueprintPin_Transform_Factory::Create(NodeEditorRegistery*) const
+{
+	return std::make_shared<BlueprintPin_Transform>();
 }

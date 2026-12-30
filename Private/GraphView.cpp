@@ -11,8 +11,24 @@
 #include <set>
 #include "NodeEditorRegistery.h"
 #include "BlueprintGraph.h"
+#include "Theme.h"
+
 namespace NodeEditor
 {
+
+// Helper: Cubic bezier calculation (since ImBezierCubicCalc is internal)
+static ImVec2 ImBezierCubicCalc(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, float t)
+{
+    float u = 1.0f - t;
+    float w1 = u * u * u;
+    float w2 = 3.0f * u * u * t;
+    float w3 = 3.0f * u * t * t;
+    float w4 = t * t * t;
+    return ImVec2(
+        w1 * p1.x + w2 * p2.x + w3 * p3.x + w4 * p4.x,
+        w1 * p1.y + w2 * p2.y + w3 * p3.y + w4 * p4.y
+    );
+}
 
     GraphView::DocumentArchive GraphView::SaveDocument(const std::string& graphType) const
     {
@@ -576,35 +592,200 @@ namespace NodeEditor
     void GraphView::DrawConnection(const GraphConnection& conn)
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        auto f = conn.From.lock();
-        auto t = conn.To.lock();
-        if (!f || !t) return;
-        ImVec2 p1 = f->GetAbsoluteRect().Center();
-        ImVec2 p2 = t->GetAbsoluteRect().Center();
-        ImVec2 c1 = ImVec2(p1.x + 60.0f, p1.y);
-        ImVec2 c2 = ImVec2(p2.x - 60.0f, p2.y);
-        dl->AddBezierCubic(p1, c1, c2, p2, IM_COL32(120, 160, 255, 255), 3.0f);
+        auto fromPin = conn.From.lock();
+        auto toPin = conn.To.lock();
+        if (!fromPin || !toPin) return;
+
+        const auto& theme = Theme::Get();
+        const auto& colors = theme.GetColors();
+
+        // Get pin positions (center of pin circles)
+        ImVec2 p1 = fromPin->GetAbsoluteRect().Center();
+        ImVec2 p2 = toPin->GetAbsoluteRect().Center();
+
+        // Determine connection type from pin data type
+        std::string pinType = fromPin->PinDataType;
+        if (pinType.empty() && toPin->PinDataType.size() > 0)
+            pinType = toPin->PinDataType;
+
+        ImVec4 connectionColor = theme.GetPinColor(pinType);
+        bool isFlow = (pinType == "flow" || pinType == "exec" || pinType == "execution");
+
+        // Calculate control points for bezier curve
+        // Horizontal offset based on node spacing
+        float horizontalOffset = 80.0f * Zoom;
+        horizontalOffset = std::clamp(horizontalOffset, 40.0f, 200.0f);
+
+        ImVec2 c1, c2;
+        if (fromPin->Type == EPinType::Output)
+        {
+            // Output -> Input: curve goes right then left
+            c1 = ImVec2(p1.x + horizontalOffset, p1.y);
+            c2 = ImVec2(p2.x - horizontalOffset, p2.y);
+        }
+        else
+        {
+            // Input -> Output (shouldn't happen normally, but handle it)
+            c1 = ImVec2(p1.x - horizontalOffset, p1.y);
+            c2 = ImVec2(p2.x + horizontalOffset, p2.y);
+        }
+
+        // Line width based on zoom and connection type
+        float baseWidth = isFlow ? Theme::Connection_FlowWidth : Theme::Connection_DataWidth;
+        float lineWidth = baseWidth / Zoom;
+        lineWidth = std::clamp(lineWidth, 1.5f, 5.0f);
+
+        // Draw connection with theme color
+        ImU32 lineColor = Theme::ToU32(connectionColor);
+        dl->AddBezierCubic(p1, c1, c2, p2, lineColor, lineWidth);
+
+        // Draw flow animation for flow connections
+        if (isFlow)
+        {
+            // Use the from pin's flow dash offset for animation
+            float dashOffset = fromPin->GetFlowDashOffset();
+            float dashLength = 20.0f / Zoom;
+            float gapLength = 15.0f / Zoom;
+            float totalLength = dashLength + gapLength;
+
+            // Calculate bezier length approximation for dash positioning
+            // We'll draw multiple dash segments along the curve
+            int numSegments = 32;
+            float t = 0.0f;
+            ImVec2 prevPoint = p1;
+
+            for (int i = 1; i <= numSegments; ++i)
+            {
+                float tNext = (float)i / numSegments;
+                ImVec2 currPoint = ImBezierCubicCalc(p1, c1, c2, p2, tNext);
+
+                float dx = currPoint.x - prevPoint.x;
+                float dy = currPoint.y - prevPoint.y;
+                float segmentLen = sqrtf(dx * dx + dy * dy);
+                t += segmentLen;
+
+                // Draw dash if in dash phase
+                float phase = fmodf(t + dashOffset * 100.0f, totalLength * 10.0f) / 10.0f;
+                if (phase < dashLength)
+                {
+                    // Draw a brighter segment
+                    ImU32 dashColor = Theme::ToU32(colors.Text_Inverse, 0.8f);
+                    dl->AddLine(prevPoint, currPoint, dashColor, lineWidth * 1.5f);
+                }
+
+                prevPoint = currPoint;
+            }
+        }
+
+        // Draw arrowhead for flow connections (on the target pin side)
+        if (isFlow)
+        {
+            // Calculate direction at end of curve
+            float t = 0.95f;
+            ImVec2 endPoint = ImBezierCubicCalc(p1, c1, c2, p2, t);
+            ImVec2 prevPoint = ImBezierCubicCalc(p1, c1, c2, p2, t - 0.01f);
+
+            float dx = endPoint.x - prevPoint.x;
+            float dy = endPoint.y - prevPoint.y;
+            float len = sqrtf(dx * dx + dy * dy);
+            if (len > 0.001f)
+            {
+                ImVec2 dir = ImVec2(dx / len, dy / len);
+
+                float arrowSize = 10.0f / Zoom;
+                ImVec2 perp = ImVec2(-dir.y, dir.x);
+
+                ImVec2 arrowP1 = endPoint - dir * arrowSize + perp * arrowSize * 0.5f;
+                ImVec2 arrowP2 = endPoint - dir * arrowSize - perp * arrowSize * 0.5f;
+
+                ImU32 arrowColor = Theme::ToU32(connectionColor);
+                dl->AddTriangleFilled(endPoint, arrowP1, arrowP2, arrowColor);
+            }
+        }
     }
 
     void GraphView::DrawBackgroundGrid()
     {
-        if (!Tex_BG)
-            return;
-
         ImDrawList* drawList = ImGui::GetWindowDrawList();
-        ImVec2 tiling(BGTextureTileing / Tex_BG->GetWidth(), BGTextureTileing / Tex_BG->GetHeight());
+        const auto& theme = Theme::Get();
+        const auto& colors = theme.GetColors();
 
-        // Draw tiled background texture that scrolls and zooms with the view
-        ImVec2 uv0 = ScrollOffset * tiling;
-        ImVec2 uv1 = (ScrollOffset - Size / Zoom) * tiling;
+        // Draw solid background
+        drawList->AddRectFilled(AbsoluteRect.Min, AbsoluteRect.Max, Theme::ToU32(colors.BG_Primary));
 
-        drawList->AddImage(
-            (ImTextureID)Tex_BG->GetTexID(),
-            AbsoluteRect.Min,
-            AbsoluteRect.Max,
-            uv0,
-            uv1
-        );
+        // Calculate grid parameters
+        float gridSize = 64.0f * Zoom;  // Base grid size scaled by zoom
+        float majorGridSize = gridSize * 5.0f;  // Major grid every 5 cells
+
+        // Convert scroll offset to graph space
+        ImVec2 graphOrigin = ScreenToGraph(ImVec2(0, 0));
+
+        // Calculate visible range in graph coordinates
+        ImVec2 viewMin = ScreenToGraph(AbsoluteRect.Min);
+        ImVec2 viewMax = ScreenToGraph(AbsoluteRect.Max);
+
+        // Draw minor grid lines
+        ImU32 minorColor = Theme::ToU32(colors.Grid_Minor);
+        float lineThicknessMinor = 1.0f / Zoom;
+
+        // Vertical minor lines
+        float startX = floorf(viewMin.x / gridSize) * gridSize;
+        for (float x = startX; x <= viewMax.x; x += gridSize)
+        {
+            ImVec2 p1 = GraphToScreen(ImVec2(x, viewMin.y));
+            ImVec2 p2 = GraphToScreen(ImVec2(x, viewMax.y));
+            drawList->AddLine(p1, p2, minorColor, lineThicknessMinor);
+        }
+
+        // Horizontal minor lines
+        float startY = floorf(viewMin.y / gridSize) * gridSize;
+        for (float y = startY; y <= viewMax.y; y += gridSize)
+        {
+            ImVec2 p1 = GraphToScreen(ImVec2(viewMin.x, y));
+            ImVec2 p2 = GraphToScreen(ImVec2(viewMax.x, y));
+            drawList->AddLine(p1, p2, minorColor, lineThicknessMinor);
+        }
+
+        // Draw major grid lines
+        ImU32 majorColor = Theme::ToU32(colors.Grid_Major);
+        float lineThicknessMajor = 1.5f / Zoom;
+
+        // Vertical major lines
+        float majorStartX = floorf(viewMin.x / majorGridSize) * majorGridSize;
+        for (float x = majorStartX; x <= viewMax.x; x += majorGridSize)
+        {
+            ImVec2 p1 = GraphToScreen(ImVec2(x, viewMin.y));
+            ImVec2 p2 = GraphToScreen(ImVec2(x, viewMax.y));
+            drawList->AddLine(p1, p2, majorColor, lineThicknessMajor);
+        }
+
+        // Horizontal major lines
+        float majorStartY = floorf(viewMin.y / majorGridSize) * majorGridSize;
+        for (float y = majorStartY; y <= viewMax.y; y += majorGridSize)
+        {
+            ImVec2 p1 = GraphToScreen(ImVec2(viewMin.x, y));
+            ImVec2 p2 = GraphToScreen(ImVec2(viewMax.x, y));
+            drawList->AddLine(p1, p2, majorColor, lineThicknessMajor);
+        }
+
+        // Draw origin axes (0,0 lines)
+        ImU32 axisColor = Theme::ToU32(colors.Accent_Primary, 0.3f);
+        float axisThickness = 2.0f / Zoom;
+
+        // Check if origin is in view
+        ImVec2 originScreen = GraphToScreen(ImVec2(0, 0));
+        if (originScreen.x >= AbsoluteRect.Min.x && originScreen.x <= AbsoluteRect.Max.x)
+        {
+            ImVec2 p1 = GraphToScreen(ImVec2(0, viewMin.y));
+            ImVec2 p2 = GraphToScreen(ImVec2(0, viewMax.y));
+            drawList->AddLine(p1, p2, axisColor, axisThickness);
+        }
+        if (originScreen.y >= AbsoluteRect.Min.y && originScreen.y <= AbsoluteRect.Max.y)
+        {
+            ImVec2 p1 = GraphToScreen(ImVec2(viewMin.x, 0));
+            ImVec2 p2 = GraphToScreen(ImVec2(viewMax.x, 0));
+            drawList->AddLine(p1, p2, axisColor, axisThickness);
+        }
     }
    
     //node dragging logic

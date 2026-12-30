@@ -58,12 +58,17 @@ namespace NodeEditor
         bool OnMouseMove(WidgetEvent& e)override;
 
         inline float GetZoom()const { return Zoom; }
+        ImVec2 GetCanvasOrigin() const;
+                // Public accessors for MiniMap
+                const ImVec2& GetScrollOffset() const { return ScrollOffset; }
+                ImVec2& GetScrollOffset() { return ScrollOffset; }
+                const Rect& GetAbsoluteRect() const { return AbsoluteRect; }
 
-        void SetFocusedNode(std::weak_ptr<GraphNode> n);
-        Structures::TMultiDelegate<std::weak_ptr<GraphNode>> OnFocusedNodeChanged;
+                void SetFocusedNode(std::weak_ptr<GraphNode> n);
+                Structures::TMultiDelegate<std::weak_ptr<GraphNode>> OnFocusedNodeChanged;
 
-        void PushEvent(ARC::Event&& e);
-    protected:
+                void PushEvent(ARC::Event&& e);
+            protected:
         // original fields
         std::shared_ptr<Graphics::SimpleTexture> Tex_BG;
         ImVec2 ScrollOffset;
@@ -91,7 +96,6 @@ namespace NodeEditor
         void DrawBackgroundGrid();
         void DrawConnections();
         void DrawNodes();
-        ImVec2 GetCanvasOrigin() const;
 
 
         virtual void DrawConnection(const GraphConnection& con);
